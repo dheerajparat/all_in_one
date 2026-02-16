@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../controller/routine_controller.dart';
@@ -40,6 +41,9 @@ class _RoutineState extends State<Routine> {
                 () => Switch(
                   activeThumbColor: colorScheme.secondary,
                   value: controller.showTodayOnly.value,
+                  activeTrackColor: colorScheme.onSecondary.withValues(
+                    alpha: 0.5,
+                  ),
                   onChanged: (val) => controller.showTodayOnly.value = val,
                 ),
               ),
@@ -136,11 +140,66 @@ class _RoutineState extends State<Routine> {
         );
       }),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Get.toNamed("/routine/addroutine"),
-        icon: const Icon(Icons.edit_calendar),
-        label: const Text("Add Routine"),
+        onPressed: _openFabActions,
+        icon: const Icon(Icons.add),
+        label: const Text("Routine Actions"),
         elevation: 3,
       ),
+    );
+  }
+
+  Future<void> _openFabActions() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit_calendar),
+                title: const Text("Add Routine"),
+                subtitle: const Text("Manually add/update one entry"),
+                onTap: () {
+                  Get.back();
+                  Get.toNamed("/routine/addroutine");
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.file_download_outlined),
+                title: const Text("Import Routine JSON"),
+                subtitle: const Text("File / QR / URL import"),
+                onTap: () {
+                  Get.back();
+                  Get.toNamed("/routine/import");
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.copy_all_outlined),
+                title: const Text("Copy Current Routine JSON"),
+                subtitle: const Text("Backup/share ke liye clipboard me copy"),
+                onTap: () async {
+                  await _copyRoutineJson();
+                  if (mounted) Get.back();
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _copyRoutineJson() async {
+    final jsonText = controller.exportRoutineJson(pretty: true);
+    await Clipboard.setData(ClipboardData(text: jsonText));
+    if (!mounted) return;
+    Get.snackbar(
+      "Copied",
+      "Current routine JSON clipboard me copy ho gaya.",
+      snackPosition: SnackPosition.BOTTOM,
     );
   }
 
@@ -163,7 +222,9 @@ class _RoutineState extends State<Routine> {
             ? colorScheme.tertiaryContainer
             : colorScheme.primaryContainer,
         border: Border(
-          right: BorderSide(color: colorScheme.outlineVariant.withOpacity(0.5)),
+          right: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
           bottom: BorderSide(color: colorScheme.outlineVariant),
         ),
       ),
@@ -191,11 +252,11 @@ class _RoutineState extends State<Routine> {
       height: _cellHeight, // Consistent height
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.6),
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
         border: Border(
           right: BorderSide(color: colorScheme.outlineVariant),
           bottom: BorderSide(
-            color: colorScheme.outlineVariant.withOpacity(0.5),
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
           ),
         ),
       ),
@@ -230,12 +291,14 @@ class _RoutineState extends State<Routine> {
       decoration: BoxDecoration(
         // Highlight logic
         color: highlight
-            ? colorScheme.primary.withOpacity(0.1)
+            ? colorScheme.primary.withValues(alpha: 0.1)
             : colorScheme.surface,
         border: Border(
-          right: BorderSide(color: colorScheme.outlineVariant.withOpacity(0.5)),
+          right: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
           bottom: BorderSide(
-            color: colorScheme.outlineVariant.withOpacity(0.5),
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
           ),
         ),
       ),

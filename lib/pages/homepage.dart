@@ -99,7 +99,7 @@ class _HomepageState extends State<Homepage> {
           children: [
             Row(
               children: [
-                Icon(Icons.today, color: colorScheme.primary),
+                Icon(Icons.today, color: colorScheme.onPrimary),
                 const SizedBox(width: 8),
                 Text(
                   "Today's Routine - $todayLabel",

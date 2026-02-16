@@ -7,7 +7,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.util.Calendar
 import java.util.Locale
 
@@ -34,8 +36,10 @@ class RoutineAppWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val prefsName = "FlutterSharedPreferences"
-        private const val routineKey = "flutter.routine_data"
+        private const val flutterPrefsName = "FlutterSharedPreferences"
+        private const val flutterRoutineKey = "flutter.routine_data"
+        private const val widgetPrefsName = "routine_widget_cache"
+        private const val widgetRoutineKey = "routine_json"
         private val dayKeys = listOf(
             "monday",
             "tuesday",
@@ -66,30 +70,14 @@ class RoutineAppWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_title, "Today's Routine - $todayLabel")
 
             val todayItems = getTodayItems(context, todayKey)
-            val lineIds = listOf(
-                R.id.widget_line_1,
-                R.id.widget_line_2,
-                R.id.widget_line_3,
-                R.id.widget_line_4,
-                R.id.widget_line_5,
-                R.id.widget_line_6,
-            )
-
             if (todayItems.isEmpty()) {
                 views.setViewVisibility(R.id.widget_empty, android.view.View.VISIBLE)
+                views.setViewVisibility(R.id.widget_content, android.view.View.GONE)
                 views.setTextViewText(R.id.widget_empty, "Aaj ke liye routine add nahi hai.")
             } else {
                 views.setViewVisibility(R.id.widget_empty, android.view.View.GONE)
-            }
-
-            lineIds.forEachIndexed { index, lineId ->
-                if (index < todayItems.size) {
-                    views.setViewVisibility(lineId, android.view.View.VISIBLE)
-                    views.setTextViewText(lineId, todayItems[index])
-                } else {
-                    views.setViewVisibility(lineId, android.view.View.GONE)
-                    views.setTextViewText(lineId, "")
-                }
+                views.setViewVisibility(R.id.widget_content, android.view.View.VISIBLE)
+                views.setTextViewText(R.id.widget_content, todayItems.joinToString("\n"))
             }
 
             val launchIntent = Intent(context, MainActivity::class.java)
@@ -105,16 +93,15 @@ class RoutineAppWidgetProvider : AppWidgetProvider() {
         }
 
         private fun getTodayItems(context: Context, todayKey: String): List<String> {
-            val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-            val routineJson = prefs.getString(routineKey, null) ?: return emptyList()
+            val routineJson = getRoutineJson(context) ?: return emptyList()
 
             return try {
-                val root = JSONObject(routineJson)
+                val root = parseRoutineObject(routineJson) ?: return emptyList()
                 val periodKeys = root.keys().asSequence().toList().sorted()
                 val items = mutableListOf<String>()
                 for (periodKey in periodKeys) {
                     val periodObject = root.optJSONObject(periodKey) ?: continue
-                    val subject = periodObject.optString(todayKey, "").trim()
+                    val subject = findDaySubject(periodObject, todayKey)
                     if (subject.isNotEmpty() && subject != "-") {
                         items += "${periodKey.uppercase(Locale.getDefault())} • $subject"
                     }
@@ -123,6 +110,46 @@ class RoutineAppWidgetProvider : AppWidgetProvider() {
             } catch (_: Exception) {
                 emptyList()
             }
+        }
+
+        private fun findDaySubject(periodObject: JSONObject, todayKey: String): String {
+            val direct = periodObject.optString(todayKey, "").trim()
+            if (direct.isNotEmpty()) return direct
+
+            val keys = periodObject.keys().asSequence().toList()
+            for (key in keys) {
+                if (key.equals(todayKey, ignoreCase = true)) {
+                    return periodObject.optString(key, "").trim()
+                }
+            }
+            return ""
+        }
+
+        private fun parseRoutineObject(rawJson: String): JSONObject? {
+            val trimmed = rawJson.trim()
+            if (trimmed.isEmpty()) return null
+
+            val parsed = JSONTokener(trimmed).nextValue()
+            return when (parsed) {
+                is JSONObject -> parsed.optJSONObject("value") ?: parsed
+                is JSONArray -> null
+                is String -> {
+                    val nested = parsed.trim()
+                    if (nested.isEmpty()) null else JSONObject(nested)
+                }
+                else -> null
+            }
+        }
+
+        private fun getRoutineJson(context: Context): String? {
+            val widgetPrefs = context.getSharedPreferences(widgetPrefsName, Context.MODE_PRIVATE)
+            val cachedJson = widgetPrefs.getString(widgetRoutineKey, null)
+            if (!cachedJson.isNullOrBlank()) return cachedJson
+
+            // Legacy fallback in case older shared_preferences backend is still in use.
+            val flutterPrefs = context.getSharedPreferences(flutterPrefsName, Context.MODE_PRIVATE)
+            val flutterJson = flutterPrefs.getString(flutterRoutineKey, null)
+            return flutterJson?.takeIf { it.isNotBlank() }
         }
 
         private fun getTodayKey(): String {

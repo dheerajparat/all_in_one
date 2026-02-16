@@ -28,10 +28,7 @@ class AppListTile extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           gradient: LinearGradient(
-            colors: [
-              theme.colorScheme.primary.withValues(alpha: 0.8),
-              theme.colorScheme.primary,
-            ],
+            colors: [theme.colorScheme.primary, theme.colorScheme.primary],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
